@@ -22,15 +22,30 @@ jobs:
           yes | "$SDKM" --licenses > /dev/null || true
           "$SDKM" "platforms;android-34" "build-tools;34.0.0" > /dev/null
 
+      # Finds the project even if the files were uploaded inside a folder, or as a zip.
+      - name: Find the project
+        id: proj
+        run: |
+          for z in *.zip; do [ -f "$z" ] && unzip -oq "$z" -d "_unzipped_${z%.zip}"; done || true
+          F=$(find . -name settings.gradle -not -path './.git/*' | head -n 1)
+          if [ -z "$F" ]; then
+            echo "No settings.gradle found. These files are in the repository:"
+            find . -not -path './.git/*' | head -60
+            exit 1
+          fi
+          echo "Project folder: $(dirname "$F")"
+          echo "dir=$(dirname "$F")" >> "$GITHUB_OUTPUT"
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
 
       - name: Build
+        working-directory: ${{ steps.proj.outputs.dir }}
         run: gradle assembleDebug --no-daemon --stacktrace
 
       - uses: actions/upload-artifact@v4
         with:
           name: Xjimi-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ steps.proj.outputs.dir }}/app/build/outputs/apk/debug/app-debug.apk
           
